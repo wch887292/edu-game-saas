@@ -49,6 +49,11 @@ const levels = [
 const playRecords = [];
 let nextPlayRecordId = 1;
 
+// M3 老师账号与作业码：先用内存验证和内存数组，后续可替换为数据库
+const TEACHER_ACCOUNT = { username: 'admin', password: '123456' };
+const assignments = [];
+let nextAssignmentId = 1;
+
 // M2 广告占位：真实环境可换成广告平台下发的素材
 const AD_CONTENT = {
   title: '复活机会',
@@ -137,6 +142,8 @@ async function handlePlayRecordRoutes(req, res, method, searchParams) {
       score,
       stars: Math.max(0, Math.min(3, Number(body.stars) || 0)),
       answers: Array.isArray(body.answers) ? body.answers : [],
+      // M3 记录答错的单词，供老师看板聚合错误单词 TOP 榜
+      wrongWords: Array.isArray(body.wrongWords) ? body.wrongWords.map(String) : [],
       created_at: new Date().toISOString(),
     };
     nextPlayRecordId += 1;
@@ -146,6 +153,118 @@ async function handlePlayRecordRoutes(req, res, method, searchParams) {
   }
 
   sendJson(res, 405, { code: 405, message: '不支持该方法' });
+}
+
+// M3 老师登录：内存验证固定账号，成功返回 token 占位
+async function handleTeacherLogin(req, res) {
+  const body = await readJsonBody(req);
+  if (!body || body.username !== TEACHER_ACCOUNT.username || body.password !== TEACHER_ACCOUNT.password) {
+    sendJson(res, 401, { code: 401, message: '用户名或密码错误' });
+    return;
+  }
+  sendJson(res, 200, { code: 0, data: { token: `teacher-token-${Date.now()}` } });
+}
+
+// 生成四位随机字母数字作业码，并保证当前内存列表内唯一
+function generateAssignmentCode() {
+  const characters = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  do {
+    var code = 'HW-';
+    for (let index = 0; index < 4; index += 1) {
+      code += characters[Math.floor(Math.random() * characters.length)];
+    }
+  } while (assignments.some((assignment) => assignment.code === code));
+  return code;
+}
+
+// M3 老师端作业接口：POST 布置作业，GET 按 tenantId 查列表
+async function handleAssignmentRoutes(req, res, method, searchParams) {
+  if (method === 'GET') {
+    const tenantId = Number(searchParams.get('tenantId'));
+    const data = Number.isInteger(tenantId)
+      ? assignments.filter((item) => item.tenantId === tenantId)
+      : assignments;
+    sendJson(res, 200, { code: 0, data });
+    return;
+  }
+
+  if (method === 'POST') {
+    const body = await readJsonBody(req);
+    if (!body || !body.tenantId || !body.wordbookId || !body.levelIds || !Array.isArray(body.levelIds) || body.levelIds.length === 0) {
+      sendJson(res, 400, { code: 400, message: '缺少 tenantId、wordbookId 或 levelIds' });
+      return;
+    }
+    const assignment = {
+      id: nextAssignmentId,
+      tenantId: Number(body.tenantId),
+      wordbookId: Number(body.wordbookId),
+      levelIds: body.levelIds.map(Number),
+      code: generateAssignmentCode(),
+      created_at: new Date().toISOString(),
+    };
+    nextAssignmentId += 1;
+    assignments.push(assignment);
+    sendJson(res, 201, { code: 0, data: assignment });
+    return;
+  }
+
+  sendJson(res, 405, { code: 405, message: '不支持该方法' });
+}
+
+// M3 学情看板：按作业码聚合每个学生的对错数量、完成率和错误单词 TOP 榜
+function handleTeacherStats(req, res, searchParams) {
+  const assignmentCode = searchParams.get('assignmentCode');
+  if (!assignmentCode) {
+    sendJson(res, 400, { code: 400, message: '缺少 assignmentCode' });
+    return;
+  }
+  const records = playRecords.filter((record) => record.homeworkCode === assignmentCode);
+  const studentMap = new Map();
+
+  records.forEach((record) => {
+    const student = studentMap.get(record.userId) || {
+      userId: record.userId,
+      correctCount: 0,
+      wrongCount: 0,
+      totalQuestions: 0,
+      completionRate: 0,
+      wrongWords: {},
+    };
+    const answers = Array.isArray(record.answers) ? record.answers : [];
+    student.correctCount += answers.filter(Boolean).length;
+    student.wrongCount += answers.filter((answer) => !answer).length;
+    student.totalQuestions += answers.length;
+    (record.wrongWords || []).forEach((word) => {
+      student.wrongWords[word] = (student.wrongWords[word] || 0) + 1;
+    });
+    student.completionRate = student.totalQuestions
+      ? Math.round((student.correctCount / student.totalQuestions) * 100)
+      : 0;
+    studentMap.set(record.userId, student);
+  });
+
+  // 汇总所有学生的错误单词，按次数倒序取前五
+  const wordCountMap = {};
+  records.forEach((record) => {
+    (record.wrongWords || []).forEach((word) => {
+      wordCountMap[word] = (wordCountMap[word] || 0) + 1;
+    });
+  });
+  const errorWordTop = Object.entries(wordCountMap)
+    .map(([word, count]) => ({ word, count }))
+    .sort((a, b) => b.count - a.count || a.word.localeCompare(b.word))
+    .slice(0, 5);
+
+  const students = [...studentMap.values()].map((student) => ({
+    userId: student.userId,
+    correctCount: student.correctCount,
+    wrongCount: student.wrongCount,
+    completionRate: student.completionRate,
+    wrongWords: Object.entries(student.wrongWords)
+      .map(([word, count]) => ({ word, count }))
+      .sort((a, b) => b.count - a.count || a.word.localeCompare(b.word)),
+  }));
+  sendJson(res, 200, { code: 0, data: { students, errorWordTop } });
 }
 
 // M2 广告接口：始终返回占位文案，前端拿到后展示并允许复活
@@ -304,6 +423,22 @@ async function app(req, res) {
 
   if (pathname === '/api/play-records') {
     await handlePlayRecordRoutes(req, res, method, new URL(req.url, `http://${req.headers.host || 'localhost'}`).searchParams);
+    return;
+  }
+
+  // M3 老师端登录、作业与学情看板接口
+  if (pathname === '/api/teacher/login') {
+    await handleTeacherLogin(req, res);
+    return;
+  }
+
+  if (pathname === '/api/assignments') {
+    await handleAssignmentRoutes(req, res, method, new URL(req.url, `http://${req.headers.host || 'localhost'}`).searchParams);
+    return;
+  }
+
+  if (pathname === '/api/teacher/stats') {
+    handleTeacherStats(req, res, new URL(req.url, `http://${req.headers.host || 'localhost'}`).searchParams);
     return;
   }
 

@@ -198,6 +198,12 @@ if (typeof document !== 'undefined') {
   // 本地直接打开 HTML 时，API 走本机 3000 端口
   const apiBase = window.location.protocol === 'file:' ? 'http://127.0.0.1:3000' : '';
 
+  // M3 联动：老师端链接可带 homeworkCode，学生打开后自动填入作业码
+  const homeworkCodeFromUrl = new URLSearchParams(window.location.search).get('homeworkCode');
+  if (homeworkCodeFromUrl) {
+    document.getElementById('homework-input').value = homeworkCodeFromUrl;
+  }
+
   async function fetchJson(path, options = {}) {
     const response = await fetch(apiBase + path, {
       headers: { 'Content-Type': 'application/json' },
@@ -339,6 +345,10 @@ if (typeof document !== 'undefined') {
 
   async function finishLevel() {
     const result = StudentGame.calculateResult(state.answers, state.questions.length);
+    // M3 联动：把答错的具体单词随闯关记录上报，供老师看板统计错误 TOP 榜
+    const wrongWords = state.questions
+      .map((question, index) => (state.answers[index] ? null : question.word && question.word.en))
+      .filter(Boolean);
     document.getElementById('stars').textContent = '⭐'.repeat(result.stars) + '☆'.repeat(3 - result.stars);
     document.getElementById('result-score').textContent = `得分：${result.score} 分`;
     document.getElementById('result-message').textContent = result.score >= 60 ? '闯关成功，继续加油！' : '闯关失败，可以看广告复活。';
@@ -356,6 +366,7 @@ if (typeof document !== 'undefined') {
           score: result.score,
           stars: result.stars,
           answers: state.answers,
+          wrongWords,
         }),
       });
     } catch (error) {

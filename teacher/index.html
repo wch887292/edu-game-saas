@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<!-- 晋江市虹启智信息咨询工作室 -->
+<!-- 飞扬研发中心 -->
+<!-- 负责人 吴赐虹 -->
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>英语闯关老师端</title>
+  <style>
+    /* 老师端单页样式：保持轻量，不引入第三方 CSS 框架 */
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: "Microsoft YaHei", "PingFang SC", sans-serif; background: #f4f7fb; color: #22303f; }
+    .app { max-width: 960px; margin: 24px auto; padding: 20px; background: #fff; border-radius: 12px; box-shadow: 0 12px 30px rgba(34, 48, 63, .08); }
+    .app-header h1 { margin: 0 0 6px; color: #1667b0; }
+    .app-header p { margin: 0 0 18px; color: #64748b; }
+    .view { display: none; }
+    .view.active { display: block; }
+    .field { display: block; margin-bottom: 14px; font-weight: 600; }
+    .field input, .field select { width: 100%; margin-top: 6px; padding: 10px; border: 1px solid #cbd5e1; border-radius: 8px; }
+    .primary-btn { padding: 10px 16px; border: 0; border-radius: 8px; background: #1667b0; color: #fff; cursor: pointer; }
+    .ghost-btn { padding: 10px 16px; margin-right: 10px; border: 1px solid #cbd5e1; border-radius: 8px; background: #fff; cursor: pointer; }
+    .message { min-height: 22px; margin: 10px 0; }
+    .message.success { color: #167c3d; }
+    .message.error { color: #b42318; }
+    .assignment-result { padding: 14px; border: 1px dashed #1667b0; border-radius: 8px; background: #eff8ff; }
+    .level-list label { display: inline-flex; align-items: center; gap: 8px; margin: 0 14px 10px 0; padding: 8px 12px; border: 1px solid #dbe6f1; border-radius: 8px; }
+    table { width: 100%; border-collapse: collapse; margin-top: 12px; }
+    th, td { padding: 10px; border-bottom: 1px solid #e5eaf0; text-align: left; }
+    .top-list { margin: 10px 0 0; padding-left: 20px; }
+  </style>
+</head>
+<body>
+  <main class="app">
+    <header class="app-header">
+      <h1>英语闯关老师端</h1>
+      <p>登录后布置作业，查看学生闯关学情。</p>
+    </header>
+
+    <!-- 登录视图：使用固定演示账号 -->
+    <section id="login-view" class="view active">
+      <h2>老师登录</h2>
+      <label class="field">用户名<input id="username-input" placeholder="请输入用户名"></label>
+      <label class="field">密码<input id="password-input" type="password" placeholder="请输入密码"></label>
+      <button id="login-btn" class="primary-btn">登录</button>
+      <p id="login-message" class="message"></p>
+    </section>
+
+    <!-- 布置作业视图：选择词库与关卡，生成作业码 -->
+    <section id="assignment-view" class="view">
+      <button id="logout-btn" class="ghost-btn">退出登录</button>
+      <h2>布置作业</h2>
+      <label class="field">词库<select id="teacher-wordbook-select"></select></label>
+      <div class="field">关卡<div id="teacher-level-list" class="level-list"></div></div>
+      <button id="create-assignment-btn" class="primary-btn">生成作业码</button>
+      <p id="assignment-message" class="message"></p>
+      <div id="assignment-result" class="assignment-result hidden">
+        <strong>作业码：</strong><span id="assignment-code"></span>
+        <p>学生链接：<a id="assignment-link" target="_blank"></a></p>
+      </div>
+    </section>
+
+    <!-- 学情看板视图：按作业码查询自动统计结果 -->
+    <section id="dashboard-view" class="view">
+      <button id="back-assignment-btn" class="ghost-btn">返回布置作业</button>
+      <h2>学情看板</h2>
+      <label class="field">作业码<input id="stats-code-input" placeholder="例如 HW-A1B2"></label>
+      <button id="load-stats-btn" class="primary-btn">查询学情</button>
+      <p id="stats-message" class="message"></p>
+      <table>
+        <thead>
+          <tr><th>学生</th><th>做对数量</th><th>做错数量</th><th>完成率</th><th>常错单词</th></tr>
+        </thead>
+        <tbody id="stats-body"></tbody>
+      </table>
+      <h3>错误单词 TOP 榜</h3>
+      <ol id="error-word-top" class="top-list"></ol>
+    </section>
+  </main>
+
+  <script src="teacher.js"></script>
+</body>
+</html>
