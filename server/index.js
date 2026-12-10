@@ -303,6 +303,37 @@ async function handleStudentRoutes(res, pathname) {
   }
 }
 
+// M3 老师端静态文件：让服务可直接打开 H5 单页
+async function handleTeacherRoutes(res, pathname) {
+  const teacherDir = path.join(__dirname, '..', 'teacher');
+  const relativePath = pathname === '/teacher' ? 'index.html' : pathname.replace(/^\/teacher\//, '');
+  const filePath = path.resolve(teacherDir, relativePath);
+
+  // 阻止路径穿越，只允许读取 teacher 目录内的静态资源
+  if (filePath !== teacherDir && !filePath.startsWith(`${teacherDir}${path.sep}`)) {
+    sendJson(res, 404, { code: 404, message: '文件不存在' });
+    return;
+  }
+
+  const mimeTypes = {
+    '.css': 'text/css; charset=utf-8',
+    '.html': 'text/html; charset=utf-8',
+    '.js': 'text/javascript; charset=utf-8',
+  };
+  const extname = path.extname(filePath);
+
+  try {
+    const content = await fs.promises.readFile(filePath);
+    res.writeHead(200, {
+      'Content-Type': mimeTypes[extname] || 'text/plain; charset=utf-8',
+      'Access-Control-Allow-Origin': '*',
+    });
+    res.end(content);
+  } catch (error) {
+    sendJson(res, 404, { code: 404, message: '文件不存在' });
+  }
+}
+
 // 机构 CRUD 骨架路由处理
 async function handleTenantRoutes(req, res, method, pathname) {
   // 集合路由：GET 查列表 / POST 新建机构
@@ -407,6 +438,12 @@ async function app(req, res) {
   // M2 学生端页面与静态资源
   if (method === 'GET' && (pathname === '/student' || pathname.startsWith('/student/'))) {
     await handleStudentRoutes(res, pathname);
+    return;
+  }
+
+  // M3 老师端页面与静态资源
+  if (method === 'GET' && (pathname === '/teacher' || pathname.startsWith('/teacher/'))) {
+    await handleTeacherRoutes(res, pathname);
     return;
   }
 
