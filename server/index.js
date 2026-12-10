@@ -67,6 +67,23 @@ let nextPartnerId = 1;
 let nextAdminWordbookId = 2;
 let nextAdminLevelId = 4;
 
+// M5 会员功能预置数据：free 与 paid 各自控制可用的功能开关
+const planFeatures = [
+  { plan: 'free', featureKey: 'wordbooks-basic', enabled: true },
+  { plan: 'free', featureKey: 'levels-basic', enabled: true },
+  { plan: 'free', featureKey: 'play-records', enabled: true },
+  { plan: 'paid', featureKey: 'ad-free', enabled: true },
+  { plan: 'paid', featureKey: 'phonetic-tool', enabled: true },
+  { plan: 'paid', featureKey: 'homework', enabled: true },
+  { plan: 'paid', featureKey: 'stats-dashboard', enabled: true },
+];
+
+// M5 卡密预置数据：激活前保持 unused，激活后绑定机构并变为 used
+const licenses = [
+  { code: 'AGT1-8888', level: 'agent-1', status: 'unused', tenantId: null },
+  { code: 'ORG-2024', level: 'org', status: 'unused', tenantId: null },
+];
+
 // M2 广告占位：真实环境可换成广告平台下发的素材
 const AD_CONTENT = {
   title: '复活机会',
@@ -736,6 +753,49 @@ async function handleTenantRoutes(req, res, method, pathname) {
   sendJson(res, 405, { code: 405, message: '不支持该方法' });
 }
 
+// M5 会员功能查询：不传 plan 返回全部，传 plan 时只返回该版本功能
+function handlePlanFeatureRoutes(req, res) {
+  const searchParams = new URL(req.url, `http://${req.headers.host || 'localhost'}`).searchParams;
+  const plan = searchParams.get('plan');
+  const data = plan ? planFeatures.filter((item) => item.plan === plan) : planFeatures;
+  sendJson(res, 200, { code: 0, data });
+}
+
+// M5 卡密激活：按 code 查卡密，仅 unused 可激活并绑定 tenantId
+async function handleLicenseActivate(req, res) {
+  const body = await readJsonBody(req);
+  const code = body && typeof body.code === 'string' ? body.code.trim() : '';
+  const tenantId = body ? body.tenantId : undefined;
+  const license = licenses.find((item) => item.code === code);
+  if (!license || license.status !== 'unused' || tenantId === undefined || tenantId === null) {
+    sendJson(res, 400, { code: 400, message: '卡密无效、已激活或缺少 tenantId' });
+    return;
+  }
+  license.status = 'used';
+  license.tenantId = Number(tenantId);
+  sendJson(res, 200, { code: 0, data: license });
+}
+
+// M5 卡密查询：可按 level 过滤，便于不同角色查看自己的卡密
+function handleLicenseRoutes(req, res) {
+  const searchParams = new URL(req.url, `http://${req.headers.host || 'localhost'}`).searchParams;
+  const level = searchParams.get('level');
+  const data = level ? licenses.filter((item) => item.level === level) : licenses;
+  sendJson(res, 200, { code: 0, data });
+}
+
+// M5 支付预览：当前仅返回占位信息，不接真实商户号
+function handlePaymentPreview(req, res) {
+  sendJson(res, 200, {
+    code: 0,
+    data: {
+      merchantId: 'placeholder',
+      note: '支付商户号与 SDK 均为占位内容，暂不接入真实商户号',
+      sdk: 'placeholder',
+    },
+  });
+}
+
 // 请求总入口：测试可通过 http.createServer(app) 复用
 async function app(req, res) {
   const method = (req.method || 'GET').toUpperCase();
@@ -856,6 +916,28 @@ async function app(req, res) {
 
   if (pathname === '/api/partners') {
     await handlePartnerRoutes(req, res, method);
+    return;
+  }
+
+  // M5 会员功能与卡密激活接口
+  if (method === 'GET' && pathname === '/api/plan-features') {
+    handlePlanFeatureRoutes(req, res);
+    return;
+  }
+
+  if (method === 'POST' && pathname === '/api/licenses/activate') {
+    await handleLicenseActivate(req, res);
+    return;
+  }
+
+  if (method === 'GET' && pathname === '/api/licenses') {
+    handleLicenseRoutes(req, res);
+    return;
+  }
+
+  // M5 支付预览：返回占位商户号与 SDK，不接真实商户号
+  if (method === 'GET' && pathname === '/api/payment/preview') {
+    handlePaymentPreview(req, res);
     return;
   }
 
