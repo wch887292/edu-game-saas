@@ -10,6 +10,9 @@ const http = require('node:http');
 const fs = require('node:fs');
 const path = require('node:path');
 
+// M4 子域名路由：从 Host 头解析机构标识
+const { parseTenantHost } = require('./tenant.js');
+
 // 机构存储骨架：M1 先用内存数组，后续再接入 SQLite
 const tenants = [];
 let nextTenantId = 1;
@@ -53,6 +56,16 @@ let nextPlayRecordId = 1;
 const TEACHER_ACCOUNT = { username: 'admin', password: '123456' };
 const assignments = [];
 let nextAssignmentId = 1;
+
+// M4 运营后台内存数据：用户、广告位与招商线索
+const users = [];
+const adSlots = [];
+const partners = [];
+let nextUserId = 1;
+let nextAdSlotId = 1;
+let nextPartnerId = 1;
+let nextAdminWordbookId = 2;
+let nextAdminLevelId = 4;
 
 // M2 广告占位：真实环境可换成广告平台下发的素材
 const AD_CONTENT = {
@@ -267,9 +280,263 @@ function handleTeacherStats(req, res, searchParams) {
   sendJson(res, 200, { code: 0, data: { students, errorWordTop } });
 }
 
-// M2 广告接口：始终返回占位文案，前端拿到后展示并允许复活
+// 判断当前时间是否落在广告排期内
+function isAdActive(ad, now = new Date()) {
+  const start = new Date(ad.scheduleStart);
+  const end = new Date(ad.scheduleEnd);
+  return !Number.isNaN(start.getTime())
+    && !Number.isNaN(end.getTime())
+    && now >= start
+    && now <= end;
+}
+
+// M4 广告接口：优先返回排期中的广告位，否则回退占位文案
 function handleAdRoutes(res) {
-  sendJson(res, 200, { code: 0, data: AD_CONTENT });
+  const activeAd = adSlots.find((item) => isAdActive(item));
+  const data = activeAd
+    ? {
+      id: activeAd.id,
+      title: activeAd.title,
+      content: activeAd.content,
+      position: activeAd.position,
+      clicks: activeAd.clicks,
+      actionText: '查看详情',
+      sdk: 'scheduled',
+    }
+    : AD_CONTENT;
+  sendJson(res, 200, { code: 0, data });
+}
+
+// M4 机构审核：创建、按状态查询、审核通过
+async function handleAdminTenantRoutes(req, res, method, pathname) {
+  if (pathname === '/api/admin/tenants') {
+    if (method === 'GET') {
+      const status = new URL(req.url, `http://${req.headers.host || 'localhost'}`).searchParams.get('status');
+      const data = status ? tenants.filter((item) => item.status === status) : tenants;
+      sendJson(res, 200, { code: 0, data });
+      return;
+    }
+    if (method === 'POST') {
+      const body = await readJsonBody(req);
+      const name = body && typeof body.name === 'string' ? body.name.trim() : '';
+      const code = body && typeof body.code === 'string' ? body.code.trim() : '';
+      if (!name || !code) {
+        sendJson(res, 400, { code: 400, message: '缺少机构名称或子域名标识' });
+        return;
+      }
+      if (tenants.some((item) => item.code === code)) {
+        sendJson(res, 409, { code: 409, message: '子域名标识已存在' });
+        return;
+      }
+      const tenant = {
+        id: nextTenantId,
+        name,
+        code,
+        status: 'pending',
+        created_at: new Date().toISOString(),
+      };
+      nextTenantId += 1;
+      tenants.push(tenant);
+      sendJson(res, 201, { code: 0, data: tenant });
+      return;
+    }
+    sendJson(res, 405, { code: 405, message: '不支持该方法' });
+    return;
+  }
+
+  const match = pathname.match(/^\/api\/admin\/tenants\/(\d+)\/approve$/);
+  if (!match) {
+    sendJson(res, 404, { code: 404, message: '接口不存在' });
+    return;
+  }
+  if (method !== 'POST') {
+    sendJson(res, 405, { code: 405, message: '不支持该方法' });
+    return;
+  }
+  const tenant = tenants.find((item) => item.id === Number(match[1]));
+  if (!tenant) {
+    sendJson(res, 404, { code: 404, message: '机构不存在' });
+    return;
+  }
+  tenant.status = 'approved';
+  sendJson(res, 200, { code: 0, data: tenant });
+}
+
+// M4 用户管理：内存为空时返回三条示例用户
+function handleAdminUserRoutes(res) {
+  if (users.length === 0) {
+    users.push(
+      { id: nextUserId, username: 'student-demo', role: 'student', tenantName: '示例机构A' },
+      { id: nextUserId + 1, username: 'teacher-demo', role: 'teacher', tenantName: '示例机构A' },
+      { id: nextUserId + 2, username: 'tenant-admin', role: 'tenant-admin', tenantName: '示例机构B' },
+    );
+    nextUserId += 3;
+  }
+  sendJson(res, 200, { code: 0, data: users });
+}
+
+// M4 内容管理：运营后台新建词库模板
+async function handleAdminWordbookRoutes(req, res, method) {
+  if (method === 'GET') {
+    sendJson(res, 200, { code: 0, data: wordbooks });
+    return;
+  }
+  if (method !== 'POST') {
+    sendJson(res, 405, { code: 405, message: '不支持该方法' });
+    return;
+  }
+  const body = await readJsonBody(req);
+  if (!body || typeof body.name !== 'string' || !body.name.trim()) {
+    sendJson(res, 400, { code: 400, message: '缺少词库名称' });
+    return;
+  }
+  const wordbook = {
+    id: nextAdminWordbookId,
+    tenantId: Number(body.tenantId) || 1,
+    name: body.name.trim(),
+    className: body.className || '',
+    words: Array.isArray(body.words) ? body.words : [],
+  };
+  nextAdminWordbookId += 1;
+  wordbooks.push(wordbook);
+  sendJson(res, 201, { code: 0, data: wordbook });
+}
+
+// M4 内容管理：运营后台新建关卡模板
+async function handleAdminLevelRoutes(req, res, method) {
+  if (method === 'GET') {
+    sendJson(res, 200, { code: 0, data: levels });
+    return;
+  }
+  if (method !== 'POST') {
+    sendJson(res, 405, { code: 405, message: '不支持该方法' });
+    return;
+  }
+  const body = await readJsonBody(req);
+  if (!body || typeof body.name !== 'string' || !body.name.trim()) {
+    sendJson(res, 400, { code: 400, message: '缺少关卡名称' });
+    return;
+  }
+  const level = {
+    id: nextAdminLevelId,
+    tenantId: Number(body.tenantId) || 1,
+    wordbookId: Number(body.wordbookId) || null,
+    name: body.name.trim(),
+    type: body.type || 'spelling',
+    questionCount: Math.max(1, Number(body.questionCount) || 10),
+  };
+  nextAdminLevelId += 1;
+  levels.push(level);
+  sendJson(res, 201, { code: 0, data: level });
+}
+
+// M4 广告位管理：创建、查询与更新排期
+async function handleAdminAdSlotRoutes(req, res, method, pathname) {
+  if (pathname === '/api/admin/ad-slots') {
+    if (method === 'GET') {
+      sendJson(res, 200, { code: 0, data: adSlots });
+      return;
+    }
+    if (method === 'POST') {
+      const body = await readJsonBody(req);
+      const requiredFields = ['title', 'content', 'position', 'scheduleStart', 'scheduleEnd'];
+      const missing = requiredFields.some((field) => !body || !body[field]);
+      if (missing) {
+        sendJson(res, 400, { code: 400, message: '缺少广告位必要字段' });
+        return;
+      }
+      const adSlot = {
+        id: nextAdSlotId,
+        title: body.title,
+        content: body.content,
+        position: body.position,
+        scheduleStart: body.scheduleStart,
+        scheduleEnd: body.scheduleEnd,
+        clicks: 0,
+      };
+      nextAdSlotId += 1;
+      adSlots.push(adSlot);
+      sendJson(res, 201, { code: 0, data: adSlot });
+      return;
+    }
+    sendJson(res, 405, { code: 405, message: '不支持该方法' });
+    return;
+  }
+
+  const match = pathname.match(/^\/api\/admin\/ad-slots\/(\d+)$/);
+  if (!match) {
+    sendJson(res, 404, { code: 404, message: '接口不存在' });
+    return;
+  }
+  if (method !== 'PATCH') {
+    sendJson(res, 405, { code: 405, message: '不支持该方法' });
+    return;
+  }
+  const adSlot = adSlots.find((item) => item.id === Number(match[1]));
+  if (!adSlot) {
+    sendJson(res, 404, { code: 404, message: '广告位不存在' });
+    return;
+  }
+  const body = await readJsonBody(req);
+  if (body.scheduleStart) adSlot.scheduleStart = body.scheduleStart;
+  if (body.scheduleEnd) adSlot.scheduleEnd = body.scheduleEnd;
+  sendJson(res, 200, { code: 0, data: adSlot });
+}
+
+// M4 广告点击统计：点击数加一
+async function handleAdClickRoutes(req, res, method, pathname) {
+  const match = pathname.match(/^\/api\/ad-slots\/(\d+)\/click$/);
+  if (!match || method !== 'POST') {
+    sendJson(res, 404, { code: 404, message: '接口不存在' });
+    return;
+  }
+  const adSlot = adSlots.find((item) => item.id === Number(match[1]));
+  if (!adSlot) {
+    sendJson(res, 404, { code: 404, message: '广告位不存在' });
+    return;
+  }
+  adSlot.clicks += 1;
+  sendJson(res, 200, { code: 0, data: adSlot });
+}
+
+// M4 招商线索：官网表单提交与后台查询
+async function handlePartnerRoutes(req, res, method) {
+  if (method === 'GET') {
+    sendJson(res, 200, { code: 0, data: partners });
+    return;
+  }
+  if (method !== 'POST') {
+    sendJson(res, 405, { code: 405, message: '不支持该方法' });
+    return;
+  }
+  const body = await readJsonBody(req);
+  if (!body || !body.name || !body.phone || !body.region) {
+    sendJson(res, 400, { code: 400, message: '缺少姓名、电话或地区' });
+    return;
+  }
+  const partner = {
+    id: nextPartnerId,
+    name: body.name,
+    phone: body.phone,
+    region: body.region,
+    created_at: new Date().toISOString(),
+  };
+  nextPartnerId += 1;
+  partners.push(partner);
+  sendJson(res, 201, { code: 0, data: partner });
+}
+
+// M4 机构子域名入口：已审核机构返回专属入口页
+function handleTenantHome(req, res) {
+  const code = parseTenantHost(req.headers.host);
+  const tenant = code && tenants.find((item) => item.code === code && item.status === 'approved');
+  if (!tenant) {
+    return false;
+  }
+  const html = `<!DOCTYPE html><html lang="zh-CN"><head><meta charset="UTF-8"><title>${tenant.name}</title></head><body><h1>${tenant.name} 机构后台入口</h1><p>机构标识：${tenant.code}</p></body></html>`;
+  res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
+  res.end(html);
+  return true;
 }
 
 // M2 学生端静态文件：让服务可直接打开 H5 单页
@@ -311,6 +578,68 @@ async function handleTeacherRoutes(res, pathname) {
 
   // 阻止路径穿越，只允许读取 teacher 目录内的静态资源
   if (filePath !== teacherDir && !filePath.startsWith(`${teacherDir}${path.sep}`)) {
+    sendJson(res, 404, { code: 404, message: '文件不存在' });
+    return;
+  }
+
+  const mimeTypes = {
+    '.css': 'text/css; charset=utf-8',
+    '.html': 'text/html; charset=utf-8',
+    '.js': 'text/javascript; charset=utf-8',
+  };
+  const extname = path.extname(filePath);
+
+  try {
+    const content = await fs.promises.readFile(filePath);
+    res.writeHead(200, {
+      'Content-Type': mimeTypes[extname] || 'text/plain; charset=utf-8',
+      'Access-Control-Allow-Origin': '*',
+    });
+    res.end(content);
+  } catch (error) {
+    sendJson(res, 404, { code: 404, message: '文件不存在' });
+  }
+}
+
+// M4 运营后台静态文件：让服务可直接打开管理页
+async function handleAdminRoutes(res, pathname) {
+  const adminDir = path.join(__dirname, '..', 'admin');
+  const relativePath = pathname === '/admin' ? 'index.html' : pathname.replace(/^\/admin\//, '');
+  const filePath = path.resolve(adminDir, relativePath);
+
+  // 阻止路径穿越，只允许读取 admin 目录内的静态资源
+  if (filePath !== adminDir && !filePath.startsWith(`${adminDir}${path.sep}`)) {
+    sendJson(res, 404, { code: 404, message: '文件不存在' });
+    return;
+  }
+
+  const mimeTypes = {
+    '.css': 'text/css; charset=utf-8',
+    '.html': 'text/html; charset=utf-8',
+    '.js': 'text/javascript; charset=utf-8',
+  };
+  const extname = path.extname(filePath);
+
+  try {
+    const content = await fs.promises.readFile(filePath);
+    res.writeHead(200, {
+      'Content-Type': mimeTypes[extname] || 'text/plain; charset=utf-8',
+      'Access-Control-Allow-Origin': '*',
+    });
+    res.end(content);
+  } catch (error) {
+    sendJson(res, 404, { code: 404, message: '文件不存在' });
+  }
+}
+
+// M4 官网静态文件：让服务可直接打开官网单页
+async function handleWebRoutes(res, pathname) {
+  const webDir = path.join(__dirname, '..', 'web');
+  const relativePath = pathname === '/web' ? 'index.html' : pathname.replace(/^\/web\//, '');
+  const filePath = path.resolve(webDir, relativePath);
+
+  // 阻止路径穿越，只允许读取 web 目录内的静态资源
+  if (filePath !== webDir && !filePath.startsWith(`${webDir}${path.sep}`)) {
     sendJson(res, 404, { code: 404, message: '文件不存在' });
     return;
   }
@@ -424,6 +753,15 @@ async function app(req, res) {
     return;
   }
 
+  // M4 首页路由：机构子域名返回机构入口，默认 Host 返回官网
+  if (method === 'GET' && pathname === '/') {
+    if (handleTenantHome(req, res)) {
+      return;
+    }
+    await handleWebRoutes(res, '/web');
+    return;
+  }
+
   // 允许 H5 学生端在本地文件或不同端口下调用 API
   if (method === 'OPTIONS') {
     res.writeHead(204, {
@@ -444,6 +782,17 @@ async function app(req, res) {
   // M3 老师端页面与静态资源
   if (method === 'GET' && (pathname === '/teacher' || pathname.startsWith('/teacher/'))) {
     await handleTeacherRoutes(res, pathname);
+    return;
+  }
+
+  // M4 运营后台与官网静态资源
+  if (method === 'GET' && (pathname === '/admin' || pathname.startsWith('/admin/'))) {
+    await handleAdminRoutes(res, pathname);
+    return;
+  }
+
+  if (method === 'GET' && (pathname === '/web' || pathname.startsWith('/web/'))) {
+    await handleWebRoutes(res, pathname);
     return;
   }
 
@@ -479,8 +828,45 @@ async function app(req, res) {
     return;
   }
 
+  // M4 运营后台：机构审核、用户管理、内容管理与广告位管理
+  if (pathname === '/api/admin/tenants' || pathname.startsWith('/api/admin/tenants/')) {
+    await handleAdminTenantRoutes(req, res, method, pathname);
+    return;
+  }
+
+  if (pathname === '/api/admin/users') {
+    handleAdminUserRoutes(res);
+    return;
+  }
+
+  if (pathname === '/api/admin/wordbooks') {
+    await handleAdminWordbookRoutes(req, res, method);
+    return;
+  }
+
+  if (pathname === '/api/admin/levels') {
+    await handleAdminLevelRoutes(req, res, method);
+    return;
+  }
+
+  if (pathname === '/api/admin/ad-slots' || pathname.startsWith('/api/admin/ad-slots/')) {
+    await handleAdminAdSlotRoutes(req, res, method, pathname);
+    return;
+  }
+
+  if (pathname === '/api/partners') {
+    await handlePartnerRoutes(req, res, method);
+    return;
+  }
+
   if (pathname === '/api/ad/serve') {
     handleAdRoutes(res);
+    return;
+  }
+
+  // M4 广告位点击统计
+  if (pathname.startsWith('/api/ad-slots/')) {
+    await handleAdClickRoutes(req, res, method, pathname);
     return;
   }
 

@@ -1,0 +1,89 @@
+<!-- 晋江市虹启智信息咨询工作室 -->
+<!-- 飞扬研发中心 -->
+<!-- 负责人 吴赐虹 -->
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>教育游戏 SaaS 平台</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="site-header">
+    <div class="brand">教育游戏 SaaS</div>
+    <nav>
+      <a href="#brand">品牌</a>
+      <a href="#products">产品</a>
+      <a href="#partner">招商</a>
+    </nav>
+  </header>
+  <main>
+    <!-- 品牌展示区 -->
+    <section id="brand" class="hero">
+      <h1>让学习变成一场闯关游戏</h1>
+      <p>面向机构、老师、学生与渠道伙伴的一站式教育游戏平台，支持快速开课、趣味练习与运营增长。</p>
+      <a class="primary" href="#partner">成为代理合伙人</a>
+    </section>
+    <!-- 产品介绍区 -->
+    <section id="products">
+      <h2>产品介绍</h2>
+      <div class="product-grid">
+        <article>
+          <h3>学习</h3>
+          <p>学生通过单词拼写、听音选词和音标配对完成闯关，即时反馈让每一次练习都有成就感。</p>
+        </article>
+        <article>
+          <h3>教学</h3>
+          <p>老师可布置词库与关卡作业，系统自动汇总对错、完成率与常错单词，教学决策更快更准。</p>
+        </article>
+        <article>
+          <h3>渠道</h3>
+          <p>机构子域名独立入口，运营后台统一管理审核、用户、内容与广告位，交付更轻、上线更快。</p>
+        </article>
+        <article>
+          <h3>商业</h3>
+          <p>广告位支持排期与点击统计，代理招商与机构订阅共同构成可持续增长的商业闭环。</p>
+        </article>
+      </div>
+    </section>
+    <!-- 招商页区 -->
+    <section id="partner" class="partner">
+      <h2>代理加盟</h2>
+      <p>提交联系方式后，我们会为你匹配区域代理政策与机构落地支持。</p>
+      <form id="partner-form">
+        <label for="partner-name">姓名</label>
+        <input id="partner-name" name="name" required>
+        <label for="partner-phone">电话</label>
+        <input id="partner-phone" name="phone" required>
+        <label for="partner-region">地区</label>
+        <input id="partner-region" name="region" required>
+        <button type="submit">提交加盟申请</button>
+        <p id="partner-result" class="result"></p>
+      </form>
+    </section>
+  </main>
+  <footer>© 教育游戏 SaaS · 晋江市虹启智信息咨询工作室</footer>
+  <script>
+    // 招商线索提交：POST /api/partners，成功后给用户明确反馈
+    document.querySelector('#partner-form').addEventListener('submit', async (event) => {
+      event.preventDefault();
+      const form = event.target;
+      const payload = Object.fromEntries(new FormData(form).entries());
+      const result = document.querySelector('#partner-result');
+      try {
+        const response = await fetch('/api/partners', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload),
+        });
+        if (!response.ok) throw new Error('提交失败');
+        form.reset();
+        result.textContent = '申请已提交，请保持电话畅通。';
+      } catch (error) {
+        result.textContent = error.message;
+      }
+    });
+  </script>
+</body>
+</html>

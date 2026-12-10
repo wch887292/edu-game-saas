@@ -1,0 +1,84 @@
+/* 晋江市虹启智信息咨询工作室 */
+/* 飞扬研发中心 */
+/* 负责人 吴赐虹 */
+
+/* 运营后台基础布局 */
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  font-family: "Microsoft YaHei", "PingFang SC", sans-serif;
+  background: #f4f7fb;
+  color: #17233d;
+}
+.topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 16px 24px;
+  background: #1c3d99;
+  color: #fff;
+}
+.topbar h1 { margin: 0; font-size: 20px; }
+.nav { display: flex; gap: 8px; flex-wrap: wrap; }
+.nav button {
+  border: 0;
+  padding: 8px 14px;
+  border-radius: 6px;
+  background: rgba(255, 255, 255, .16);
+  color: #fff;
+  cursor: pointer;
+}
+.nav button.active { background: #fff; color: #1c3d99; }
+main { padding: 24px; }
+.view { display: none; }
+.view.active { display: block; }
+h2 { margin: 0 0 16px; font-size: 20px; }
+
+/* 表格与表单 */
+table {
+  width: 100%;
+  border-collapse: collapse;
+  background: #fff;
+  box-shadow: 0 4px 14px rgba(28, 61, 153, .08);
+}
+th, td { padding: 12px; border-bottom: 1px solid #e6eaf2; text-align: left; }
+th { background: #eef3ff; color: #263b60; }
+.form-row {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 10px;
+  margin-bottom: 18px;
+}
+input, select, textarea, button {
+  padding: 9px;
+  border: 1px solid #ccd5e4;
+  border-radius: 6px;
+  font-size: 14px;
+}
+textarea { min-height: 90px; resize: vertical; }
+button { background: #1c3d99; color: #fff; border-color: #1c3d99; cursor: pointer; }
+button:disabled { background: #b8c4dd; border-color: #b8c4dd; }
+.status { padding: 3px 8px; border-radius: 12px; font-size: 12px; }
+.status.pending { background: #fff4d8; color: #8a5500; }
+.status.ok { background: #dff5e4; color: #17703a; }
+.content-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+  gap: 16px;
+}
+#content-view form, .content-list div {
+  background: #fff;
+  padding: 16px;
+  border-radius: 8px;
+  box-shadow: 0 4px 14px rgba(28, 61, 153, .08);
+}
+#content-view form { display: grid; gap: 10px; }
+#content-view h3, .content-list h4 { margin: 0 0 8px; }
+.content-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 16px; }
+.content-list ul { margin: 0; padding-left: 20px; line-height: 1.8; }
+
+@media (max-width: 700px) {
+  .topbar { align-items: flex-start; flex-direction: column; }
+  main { padding: 16px; }
+}

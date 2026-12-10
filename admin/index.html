@@ -1,0 +1,100 @@
+<!-- 晋江市虹启智信息咨询工作室 -->
+<!-- 飞扬研发中心 -->
+<!-- 负责人 吴赐虹 -->
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>运营后台</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="topbar">
+    <h1>教育游戏 SaaS 运营后台</h1>
+    <nav id="nav" class="nav">
+      <button class="active" data-view="tenants">机构审核</button>
+      <button data-view="users">用户管理</button>
+      <button data-view="content">内容管理</button>
+      <button data-view="ads">广告位管理</button>
+    </nav>
+  </header>
+  <main>
+    <!-- 机构审核视图 -->
+    <section id="tenants-view" class="view active">
+      <h2>机构审核</h2>
+      <form id="tenant-form" class="form-row">
+        <input name="name" placeholder="机构名称" required>
+        <input name="code" placeholder="子域名标识，如 abc" required>
+        <button type="submit">创建机构</button>
+      </form>
+      <table>
+        <thead>
+          <tr><th>ID</th><th>机构名称</th><th>子域名</th><th>状态</th><th>操作</th></tr>
+        </thead>
+        <tbody id="tenant-list"></tbody>
+      </table>
+    </section>
+    <!-- 用户管理视图 -->
+    <section id="users-view" class="view">
+      <h2>用户管理</h2>
+      <table>
+        <thead>
+          <tr><th>ID</th><th>用户名</th><th>角色</th><th>所属机构</th></tr>
+        </thead>
+        <tbody id="user-list"></tbody>
+      </table>
+    </section>
+    <!-- 内容管理视图 -->
+    <section id="content-view" class="view">
+      <h2>内容管理</h2>
+      <div class="content-grid">
+        <form id="wordbook-form">
+          <h3>新建词库模板</h3>
+          <input name="name" placeholder="词库名称" required>
+          <input name="className" placeholder="班级" required>
+          <textarea name="words" placeholder="每行一个单词，格式：apple,苹果" required></textarea>
+          <button type="submit">保存词库</button>
+        </form>
+        <form id="level-form">
+          <h3>新建关卡模板</h3>
+          <input name="name" placeholder="关卡名称" required>
+          <select name="type">
+            <option value="spelling">单词拼写</option>
+            <option value="listening">听音选词</option>
+            <option value="phonetic">音标配对</option>
+          </select>
+          <input name="questionCount" type="number" min="1" value="10" required>
+          <button type="submit">保存关卡</button>
+        </form>
+      </div>
+      <div class="content-list">
+        <div><h4>词库模板</h4><ul id="wordbook-list"></ul></div>
+        <div><h4>关卡模板</h4><ul id="level-list"></ul></div>
+      </div>
+    </section>
+    <!-- 广告位管理视图 -->
+    <section id="ads-view" class="view">
+      <h2>广告位管理</h2>
+      <form id="ad-form" class="form-row">
+        <input name="title" placeholder="标题" required>
+        <input name="content" placeholder="内容" required>
+        <select name="position">
+          <option value="game-revive">游戏复活</option>
+          <option value="home-banner">首页横幅</option>
+        </select>
+        <input name="scheduleStart" type="datetime-local" required>
+        <input name="scheduleEnd" type="datetime-local" required>
+        <button type="submit">创建广告位</button>
+      </form>
+      <table>
+        <thead>
+          <tr><th>ID</th><th>标题</th><th>展示位</th><th>排期</th><th>点击数</th></tr>
+        </thead>
+        <tbody id="ad-list"></tbody>
+      </table>
+    </section>
+  </main>
+  <script src="admin.js"></script>
+</body>
+</html>
