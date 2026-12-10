@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<!-- 晋江市虹启智信息咨询工作室 -->
+<!-- 飞扬研发中心 -->
+<!-- 负责人 吴赐虹 -->
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>英语闯关学生端</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <main class="app">
+    <header class="app-header">
+      <h1>英语闯关</h1>
+      <p>选词库、选关卡，开始挑战吧！</p>
+    </header>
+
+    <!-- 地图视图：词库、关卡、作业码与音标工具 -->
+    <section id="map-view" class="view active">
+      <div class="toolbar">
+        <label>机构 ID<input id="tenant-input" value="1"></label>
+        <label>班级<input id="class-input" value="三年级一班"></label>
+        <label>学生 ID<input id="student-input" value="student-1"></label>
+        <button id="reload-btn" class="ghost-btn">刷新</button>
+      </div>
+
+      <label class="field">词库<select id="wordbook-select"></select></label>
+      <label class="field">作业码<input id="homework-input" placeholder="选填老师作业码"></label>
+
+      <div id="level-list" class="level-grid"></div>
+
+      <section class="phonetic-tool">
+        <h2>音标发音工具</h2>
+        <p>点击符号，播放示例单词发音</p>
+        <div id="phonetic-list" class="phonetic-grid"></div>
+      </section>
+    </section>
+
+    <!-- 答题视图：进度、题目、选项和反馈 -->
+    <section id="quiz-view" class="view">
+      <button id="back-map" class="ghost-btn">返回地图</button>
+      <div class="progress-row">
+        <span id="question-index"></span>
+        <span id="score-label">得分 0</span>
+      </div>
+      <div class="progress-bar"><i id="progress-fill"></i></div>
+      <div class="question-card">
+        <p id="question-prompt"></p>
+        <button id="speak-btn" class="sound-btn">🔊 播放发音</button>
+        <div id="options-box"></div>
+        <div id="input-box" class="input-box">
+          <input id="answer-input" placeholder="输入英文单词">
+          <button id="submit-answer">提交</button>
+        </div>
+        <p id="feedback"></p>
+        <button id="next-btn" class="primary-btn" disabled>下一题</button>
+      </div>
+    </section>
+
+    <!-- 结算视图：得分、星级与重玩入口 -->
+    <section id="result-view" class="view">
+      <div class="result-card">
+        <h2>闯关结算</h2>
+        <div id="stars" class="stars"></div>
+        <p id="result-score"></p>
+        <p id="result-message"></p>
+        <div class="result-actions">
+          <button id="retry-btn" class="primary-btn">再玩一次</button>
+          <button id="map-btn" class="ghost-btn">返回地图</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- 复活广告占位弹窗 -->
+    <div id="ad-modal" class="modal hidden">
+      <div class="modal-card">
+        <h3 id="ad-title"></h3>
+        <p id="ad-content"></p>
+        <button id="revive-btn" class="primary-btn"></button>
+      </div>
+    </div>
+  </main>
+
+  <script src="game.js"></script>
+</body>
+</html>
+
